@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Quicksand:wght@400;700&display=swap" rel="stylesheet">
+    <title>Chat Room</title>
+    <style>
+        body { font-family: 'Quicksand', sans-serif; margin: 0; height: 100vh; background-color: #fce4ec; display: flex; flex-direction: column; }
+        .header { background: #e91e63; color: white; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-family: 'Pacifico', cursive; margin: 0; font-size: 1.8rem; font-weight: normal; }
+        .header a { color: white; text-decoration: none; }
+        .main-content { display: flex; flex-grow: 1; overflow: hidden; }
+        .users-sidebar { width: 200px; background: #f8bbd0; border-right: 1px solid #f06292; padding: 1rem; overflow-y: auto; }
+        .users-sidebar h2 { font-family: 'Pacifico', cursive; color: #c2185b; margin-top: 0; font-size: 1.5rem; font-weight: normal; }
+        #user-list { list-style-type: none; padding: 0; }
+        #user-list li { padding: 8px; border-radius: 4px; cursor: pointer; }
+        #user-list li.group-chat { font-style: italic; }
+        #user-list li:hover, #user-list li.active { background-color: #f48fb1; }
+        #user-list li.public-chat { font-weight: bold; }
+        .chat-area { flex-grow: 1; display: flex; flex-direction: column; }
+        .chat-content-wrapper { display: flex; flex-grow: 1; overflow: hidden; }
+        .chat-container { flex-grow: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; }
+        #messages { list-style-type: none; padding: 0; margin: 0; }
+        #messages li { padding: 0.5rem 1rem; margin-bottom: 0.5rem; border-radius: 7px; max-width: 70%; word-wrap: break-word; }
+        #messages li.my-message { background-color: #ffc1e3; align-self: flex-end; margin-left: auto; }
+        #messages li.other-message { background-color: #fff; align-self: flex-start; }
+        #messages li.private-message { background-color: #fce4ec; border-left: 3px solid #e91e63; }
+        #messages li.status { background-color: transparent; color: #888; text-align: center; align-self: center; width: 100%; font-style: italic; }
+        .message-form { display: flex; padding: 1rem; background: #fff; border-top: 1px solid #f06292; align-items: center; }
+        #message_input { flex-grow: 1; padding: 0.75rem; border: 1px solid #ccc; border-radius: 20px; margin-right: 0.5rem; }
+        #send_button { padding: 0.75rem 1.5rem; background-color: #e91e63; color: white; border: none; border-radius: 20px; cursor: pointer; }
+        #file_input_btn { background: none; border: none; font-size: 1.5rem; cursor: pointer; margin-right: 0.5rem; color: #6c757d; }
+        #file_input { display: none; }
+        #send_button:hover { background-color: #c2185b; }
+        /* Modal styles */
+        .modal { display: none; position: fixed; z-index: 1; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.4); }
+        .modal-content { background-color: #fefefe; margin: 15% auto; padding: 20px; border: 1px solid #888; width: 80%; max-width: 400px; border-radius: 8px; }
+        .close-button { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        #create-group-btn { width: 100%; margin-top: 1rem; padding: 8px; background-color: #ad1457; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        /* Group info sidebar */
+        .group-info-sidebar { width: 200px; background: #fce4ec; border-left: 1px solid #f06292; padding: 1rem; overflow-y: auto; display: none; }
+        .group-info-sidebar h3 { margin-top: 0; }
+        #group-member-list { list-style-type: none; padding: 0; }
+        #group-member-list li { padding: 5px 0; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Chat Room</h1>
+        <a href="{{ url_for('logout') }}">Logout</a>
+    </div>
+
+    <div class="main-content">
+        <div class="users-sidebar">
+            <h2>Online Users</h2>
+            <input type="text" id="user-search-input" placeholder="Search users..." style="width: 100%; padding: 6px; box-sizing: border-box; margin-bottom: 10px; border: 1px solid #f06292; border-radius: 4px;">
+            <ul id="user-list">
+                <!-- User list will be populated by JavaScript -->
+            </ul>
+            <button id="create-group-btn">Create Group</button>
+        </div>
+        <div class="chat-area">
+            <div class="chat-header" style="padding: 0.5rem 1rem; border-bottom: 1px solid #ddd; background: #f8f9fa; display: flex; justify-content: space-between; align-items: center;">
+                <h3 id="chat-with-header" style="margin: 0; font-size: 1.1rem;">Public Chat</h3>
+                <button id="quit-group-btn" style="display: none; padding: 4px 8px; background-color: #d32f2f; color: white; border: none; border-radius: 4px; cursor: pointer;">Quit Group</button>
+            </div>
+            <div class="chat-content-wrapper">
+                <div class="chat-container">
+                    <ul id="messages"></ul>
+                </div>
+                <div class="group-info-sidebar">
+                    <h3>Group Members</h3>
+                    <ul id="group-member-list"></ul>
+                </div>
+            </div>
+            <form id="message_form" class="message-form" action="#" onsubmit="sendMessage(event)">
+                <input type="text" id="message_input" placeholder="Type a message..." autocomplete="off" required>
+                <input type="file" id="file_input">
+                <button type="button" id="file_input_btn" title="Send file">&#128206;</button>
+                <button id="send_button" type="submit">Send</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- The Modal for creating a group -->
+    <div id="create-group-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-button">&times;</span>
+            <h2>Create a New Group</h2>
+            <input type="text" id="group-name-input" placeholder="Group Name" style="width: 100%; padding: 8px; box-sizing: border-box; margin-bottom: 10px;">
+            <h3>Select Members</h3>
+            <input type="text" id="group-member-search-input" placeholder="Search members..." style="width: 100%; padding: 6px; box-sizing: border-box; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px;">
+            <div id="group-members-select">
+                <!-- Member checkboxes will be populated here -->
+            </div>
+            <button id="submit-create-group" style="margin-top: 10px; padding: 10px; width: 100%;">Create</button>
+        </div>
+    </div>
+
+
+    <!-- The username is passed from Flask to JavaScript -->
+    <script>
+        const currentUsername = "{{ username }}";
+    </script>
+
+    <!-- Socket.IO client library -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+    <!-- Our custom client-side script -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
